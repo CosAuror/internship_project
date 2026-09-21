@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     backend_host: str = Field(default="0.0.0.0")
     backend_port: int = Field(default=8000)
     log_level: str = Field(default="INFO")
-    cors_origins: list[str] = Field(default=["http://localhost:3000", "http://127.0.0.1:3000"])
+    cors_origins: str | list[str] = Field(default=["http://localhost:3000", "http://127.0.0.1:3000"])
 
     # --- RAG Ranking Weights ---
     rank_weight_related: float = Field(default=0.40, ge=0.0, le=1.0)
@@ -69,7 +69,7 @@ class Settings(BaseSettings):
     graph_default_depth: int = Field(default=2)
     graph_default_limit: int = Field(default=100)
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins")
     @classmethod
     def parse_cors_origins(cls, v: str | list[str]) -> list[str]:
         """Parse CORS origins from comma-separated string or list."""

@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import sys
 
-# Configure UTF-8 for console output
-sys.stdout.reconfigure(encoding="utf-8")
-
 from core.config import get_settings
 from rag.ranking import CustomerProfile, rank_candidates
 from rag.retrieval import RetrievalCandidate
+
+if sys.stdout.encoding != "utf-8":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
 
 
 def verify_customer_differentiation() -> None:

@@ -9,11 +9,15 @@ from unittest.mock import AsyncMock, patch
 import numpy as np
 from httpx import ASGITransport, AsyncClient
 
-sys.stdout.reconfigure(encoding="utf-8")
-
 from main import app
 from rag.ranking import CustomerProfile
 from rag.retrieval import RetrievalCandidate
+
+if sys.stdout.encoding != "utf-8":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except AttributeError:
+        pass
 
 
 async def measure_latencies() -> None:

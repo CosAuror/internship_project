@@ -1,5 +1,10 @@
 """Run Neo4j Cypher migrations in order.
 
+AuraDB compatibility:
+- Strips comments and blank lines
+- Executes exactly one Cypher statement per session.run() call
+- Loads settings from .env file
+
 Usage:
     python graph/run_migrations.py
     python graph/run_migrations.py --dry-run
@@ -8,16 +13,17 @@ from __future__ import annotations
 
 import argparse
 import logging
-import os
+import re
 import sys
 import time
 from pathlib import Path
 
+from dotenv import load_dotenv
 from neo4j import GraphDatabase
 
-# ---------------------------------------------------------------------------
-# Logging
-# ---------------------------------------------------------------------------
+# Load .env from workspace root
+load_dotenv(Path(__file__).parent.parent / ".env")
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(message)s",
@@ -27,14 +33,16 @@ log = logging.getLogger(__name__)
 
 def get_neo4j_driver() -> object:
     """Create and return a Neo4j driver from environment variables."""
-    uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
-    user = os.getenv("NEO4J_USER", "neo4j")
-    password = os.getenv("NEO4J_PASSWORD", "changeme123")
-    log.info("Connecting to Neo4j at %s as %s", uri, user)
-    return GraphDatabase.driver(uri, auth=(user, password))
+    from core.config import get_settings
+    settings = get_settings()
+    log.info("Connecting to Neo4j at %s as %s", settings.neo4j_uri, settings.neo4j_user)
+    return GraphDatabase.driver(
+        settings.neo4j_uri,
+        auth=(settings.neo4j_user, settings.neo4j_password),
+    )
 
 
-def wait_for_neo4j(driver: object, retries: int = 30, delay: float = 2.0) -> None:
+def wait_for_neo4j(driver: object, retries: int = 15, delay: float = 2.0) -> None:
     """Wait until Neo4j is ready to accept connections."""
     for attempt in range(1, retries + 1):
         try:
@@ -50,22 +58,37 @@ def wait_for_neo4j(driver: object, retries: int = 30, delay: float = 2.0) -> Non
     sys.exit(1)
 
 
+def parse_cypher_statements(content: str) -> list[str]:
+    """Parse a Cypher file into individual executable statements."""
+    # Remove single-line comments
+    lines = []
+    for line in content.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("//"):
+            continue
+        # Strip inline comments
+        line_clean = re.sub(r"//.*$", "", line)
+        if line_clean.strip():
+            lines.append(line_clean)
+
+    cleaned_text = "\n".join(lines)
+    # Split by semicolon
+    statements = [s.strip() for s in cleaned_text.split(";") if s.strip()]
+    return statements
+
+
 def run_migration_file(session: object, path: Path, dry_run: bool = False) -> None:
-    """Execute a single Cypher migration file."""
+    """Execute a single Cypher migration file statement by statement."""
     content = path.read_text(encoding="utf-8")
-    # Split on semicolons, strip comments and blank lines
-    statements = [
-        s.strip()
-        for s in content.split(";")
-        if s.strip() and not s.strip().startswith("//")
-    ]
+    statements = parse_cypher_statements(content)
     log.info("Running migration: %s (%d statements)", path.name, len(statements))
-    for stmt in statements:
+    for i, stmt in enumerate(statements, 1):
         if not stmt:
             continue
         if dry_run:
-            log.info("[DRY RUN] %s", stmt[:120])
+            log.info("[DRY RUN %d/%d] %s", i, len(statements), stmt[:100].replace("\n", " "))
         else:
+            log.info("Executing statement %d/%d from %s", i, len(statements), path.name)
             session.run(stmt)
 
 
@@ -85,11 +108,14 @@ def main() -> None:
         log.warning("No migration files found in %s", migrations_dir)
         return
 
+    sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
+    from core.config import get_settings
+    settings = get_settings()
+
     driver = get_neo4j_driver()
     try:
         wait_for_neo4j(driver)
-        db = os.getenv("NEO4J_DATABASE", "neo4j")
-        with driver.session(database=db) as session:
+        with driver.session(database=settings.neo4j_database) as session:
             for migration_file in migration_files:
                 run_migration_file(session, migration_file, dry_run=args.dry_run)
         log.info("All migrations completed successfully.")

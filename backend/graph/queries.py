@@ -62,9 +62,9 @@ async def get_subgraph(
     if not center_record or center_record["center_node"] is None:
         return {"nodes": [], "links": []}
 
-    query = """
-        MATCH path = (center)-[*1..$depth]-(neighbor)
-        WHERE (center:Product {sku: $center} OR center.id = $center)
+    query = f"""
+        MATCH path = (center)-[*1..{depth}]-(neighbor)
+        WHERE ((center:Product AND center.sku = $center) OR center.id = $center)
           AND NOT neighbor:Customer
         WITH center, relationships(path) AS rels, nodes(path) AS path_nodes
         UNWIND path_nodes AS n
@@ -74,7 +74,7 @@ async def get_subgraph(
         LIMIT $limit
     """
     nodes_result = await session.run(
-        query, center=center, depth=depth, limit=effective_limit
+        query, center=center, limit=effective_limit
     )
 
     node_ids: set[str] = set()

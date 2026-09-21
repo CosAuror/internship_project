@@ -650,13 +650,14 @@ def main() -> None:
     parser.add_argument("--clear", action="store_true", help="Clear database before seeding")
     args = parser.parse_args()
 
-    uri = os.getenv("NEO4J_URI", "bolt://localhost:7687")
-    user = os.getenv("NEO4J_USER", "neo4j")
-    password = os.getenv("NEO4J_PASSWORD", "changeme123")
-    db = os.getenv("NEO4J_DATABASE", "neo4j")
-
-    log.info("Connecting to Neo4j at %s", uri)
-    driver = GraphDatabase.driver(uri, auth=(user, password))
+    from core.config import get_settings
+    settings = get_settings()
+    log.info("Connecting to Neo4j at %s", settings.neo4j_uri)
+    driver = GraphDatabase.driver(
+        settings.neo4j_uri,
+        auth=(settings.neo4j_user, settings.neo4j_password),
+    )
+    db = settings.neo4j_database
 
     # Wait for Neo4j
     for attempt in range(30):

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -57,8 +58,24 @@ class TestRecommendationGeneration:
 
         assert len(captured_content) == 1
         parsed = json.loads(captured_content[0])
-        assert "candidates" in parsed
-        assert "original" in parsed
+        assert "Safe Product" in parsed["original"]["name"]
+
+    @pytest.mark.asyncio
+    async def test_recommendation_generation_exception_fallback(self) -> None:
+        """Test fallback string when LLM provider raises exception."""
+        failing_llm = MockLLMProvider()
+        failing_llm.generate = AsyncMock(side_effect=Exception("API Timeout"))  # type: ignore[method-assign]
+        res = await generate_recommendation_reason(failing_llm, {"name": "Prod"}, [])
+        assert "Товары рекомендованы" in res
+
+    @pytest.mark.asyncio
+    async def test_analog_generation_exception_fallback(self) -> None:
+        """Test fallback string when LLM provider raises exception during analog generation."""
+        failing_llm = MockLLMProvider()
+        failing_llm.generate = AsyncMock(side_effect=Exception("API Timeout"))  # type: ignore[method-assign]
+        analog = RetrievalCandidate(sku="A", name="A", price=100, stock_qty=5)
+        res = await generate_analog_reason(failing_llm, {"name": "Orig"}, analog)
+        assert "Предложенный аналог" in res
 
 
 class TestAnalogGeneration:

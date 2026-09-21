@@ -63,7 +63,8 @@ export const GraphViewer: React.FC<GraphViewerProps> = ({
   onFetchRelated,
   onFetchAnalogs,
 }) => {
-  const graphRef = useRef<{ centerAt: (x: number, y: number, ms: number) => void; zoom: (level: number, ms: number) => void; zoomToFit: (ms: number) => void } | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const graphRef = useRef<any>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
 
@@ -345,7 +346,7 @@ export const GraphViewer: React.FC<GraphViewerProps> = ({
 
         {filteredGraphData.nodes.length > 0 && (
           <ForceGraph2D
-            ref={graphRef as React.Ref<unknown>}
+            ref={graphRef}
             graphData={filteredGraphData}
             width={dimensions.width}
             height={dimensions.height}

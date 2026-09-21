@@ -1,10 +1,10 @@
-import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import React from 'react';
 vi.mock('react-force-graph-2d', () => ({
-  default: () => <canvas data-testid="force-graph" />,
+  default: React.forwardRef((_props, _ref) => <canvas data-testid="force-graph" />),
 }));
 
 vi.mock('../../api/client', () => ({
