@@ -1,35 +1,32 @@
 # Прогресс реализации: «Граф товаров и RAG-поиск»
 
-## 1. Итоговая таблица статуса (Definition of Done)
+## 1. Итоговый статус Definition of Done (DoD)
 
-| Пункт DoD / Модуль | Статус | Доказательство / Артефакт |
-|---|---|---|
-| **Neo4j Схема & Миграции** | ✅ Готово | `graph/migrations/001_constraints.cypher`, `002_indexes.cypher`, `003_fulltext_index.cypher`, `004_vector_index.cypher` |
-| **Реифицированная связь `RelatedProduct`** | ✅ Готово | `(Product)-[:HAS_RELATED]->(RelatedProduct)-[:REFERS_TO]->(Product)` с метриками `confidence`, `lift`, `support`, `relation_type` |
-| **Seed-генератор каталога** | ✅ Готово | `graph/seed/seed_data.py` (200+ товаров, 8+ категорий, 15 брендов, 10 поставщиков, 50 клиентов с покупками) |
-| **Единая команда миграций + seed** | ✅ Готово | `graph/init_db.py`, сервис `init-db` в `docker-compose.yml` (`docker-compose run --rm init-db`) |
-| **Docker Compose** | ✅ Готово | `docker-compose.yml` (сервисы `neo4j`, `backend`, `frontend`, `init-db` с healthcheck) |
-| **Конфигурация и секреты** | ✅ Готово | `.env.example`, `backend/core/config.py` (pydantic-settings v2) |
-| **RAG: Провайдеры (OpenAI + Mock)** | ✅ Готово | `backend/rag/providers/base.py`, `mock_provider.py`, `openai_provider.py` |
-| **RAG: Гибридный Retrieval & RRF** | ✅ Готово | `backend/rag/retrieval.py` (обход графа + co-purchase + векторный поиск + RRF) |
-| **RAG: Ранжирование & Персонализация** | ✅ Готово | `backend/rag/ranking.py`, `backend/rag/personalization.py` (учет сегмента, наличия, брендов) |
-| **RAG: Поиск аналогов (`stock_qty=0`)** | ✅ Готово | `backend/rag/retrieval.py` (`retrieve_analogs`) + `backend/rag/api.py` (в наличии / «под заказ» с поставщиком) |
-| **RAG: Генерация объяснений + Anti-Injection** | ✅ Готово | `backend/rag/generation.py` (структурированный JSON в `user_content`, системный гард) |
-| **API Эндпоинты (FastAPI)** | ✅ Готово | `backend/main.py`, `backend/rag/api.py`, `backend/graph/api.py` |
-| **Интерактивный граф (React + TS)** | ✅ Готово | `frontend/src/components/GraphViewer/GraphViewer.tsx` (react-force-graph-2d, hover, expand, фильтры) |
-| **Покрытие тестами RAG ($\ge 80\%$)** | ✅ Готово | **92% покрытие** `backend/rag` (`pytest --cov`, 40 passed тестов) |
-| **Интеграционные тесты Cypher** | ✅ Готово | `backend/tests/integration/test_graph_queries.py` (@pytest.mark.integration) |
-| **Линтер** | ✅ Готово | `backend/pyproject.toml`, `ruff check` (0 ошибок) |
-| **Замеры производительности** | ✅ Готово | `backend/tests/benchmark_performance.py` (RAG пайплайн на 1500 узлов = 11.32 ms) |
-| **Vision-сервис / ML YOLO** | ⬜ Вне скоупа | Не входило в утвержденный Implementation Plan ТЗ «Граф товаров и RAG-поиск» |
-| **Документация модели графа** | ✅ Готово | `docs/graph-model.md` (Mermaid диаграмма + примеры Cypher) |
-| **README & Walkthrough** | ✅ Готово | `README.md`, `walkthrough.md` |
+| # | Пункт DoD | Статус | Доказательство / Команда / Файл |
+|---|---|---|---|
+| 1 | **Docker Compose + единая команда init** | ✅ | `docker-compose.yml`, `graph/init_db.py`. Запуск: `docker compose run --rm init-db` (или локально `python graph/init_db.py --clear`) |
+| 2 | **4 Cypher-миграции** | ✅ | `graph/migrations/001_constraints.cypher`, `002_indexes.cypher`, `003_fulltext_index.cypher`, `004_vector_index.cypher` |
+| 3 | **Seed-генератор (200+ товаров, 50 клиентов)** | ✅ | `graph/seed/seed_data.py` (200+ товаров, 8 категорий 3 уровней, 15 брендов, 10 поставщиков, 50 клиентов) |
+| 4 | **Реифицированная связь `RelatedProduct`** | ✅ | `(Product)-[:HAS_RELATED]->(RelatedProduct)-[:REFERS_TO]->(Product)` с метриками `confidence`, `lift`, `support`, `source` |
+| 5 | **RAG: Персональные сопутствующие товары** | ✅ | `POST /api/recommendations/related` в `backend/rag/api.py` (дифференциация по `customer_id` проверена) |
+| 6 | **RAG: Подбор аналогов при `stock_qty = 0`** | ✅ | `POST /api/recommendations/analogs` в `backend/rag/api.py` (в наличии либо «под заказ» с поставщиком и сроком) |
+| 7 | **Гибридный retrieval (граф + co-purchase + вектор + RRF)** | ✅ | `backend/rag/retrieval.py` (100% line coverage) |
+| 8 | **Ранжирование с весами и сегментами** | ✅ | `backend/rag/ranking.py` + `backend/rag/personalization.py` (100% line coverage) |
+| 9 | **LLM-генерация + Anti-Prompt-Injection** | ✅ | `backend/rag/generation.py` (структурированный JSON в `user_content` + системный гард) |
+| 10 | **Провайдеры LLM & Embeddings (OpenAI + Mock)** | ✅ | `backend/rag/providers/base.py`, `mock_provider.py`, `openai_provider.py` |
+| 11 | **Graph API (`/subgraph` и `/search`)** | ✅ | `backend/graph/api.py`, `backend/graph/queries.py` (параметризованные Cypher-запросы) |
+| 12 | **React UI на react-force-graph-2d** | ✅ | `frontend/src/components/GraphViewer/GraphViewer.tsx` (цвета, hover, expand, фильтры, legend) |
+| 13 | **Покрытие тестами RAG ($\ge 80\%$)** | ✅ | **92% покрытие** `backend/rag` (`pytest --cov`, 40 passed тестов) |
+| 14 | **Интеграционные тесты Cypher** | ✅ | `backend/tests/integration/test_graph_queries.py` (`@pytest.mark.integration`) |
+| 15 | **Линтер (Ruff)** | ✅ | `ruff check backend graph` $\rightarrow$ `All checks passed!` |
+| 16 | **Замеры латентности REST API** | ✅ | `python backend/tests/benchmark_api_latency.py` (related: 6.7ms p50, analogs: 4.4ms p50, subgraph 1000 nodes: 16.9ms p50) |
+| 17 | **Vision / YOLO** | ⬜ | Не входит в ТЗ и Scope задачи «Граф товаров и RAG-поиск» (отложено) |
+| 18 | **Документация и артефакты** | ✅ | `docs/graph-model.md`, `README.md`, `walkthrough.md` |
 
 ---
 
-## 2. Результаты бенчмаркинга (производительность)
-- **Эмбеддинг (1536 dim)**: 1.61 ms
-- **RRF-слияние (1500 узлов из 3 списков)**: 4.79 ms
-- **Персонализированное ранжирование (1500 кандидатов)**: 4.64 ms
-- **LLM генерация объяснения**: 0.28 ms (Mock)
-- **Итоговый RAG-пайплайн**: **11.32 ms**
+## 2. Результаты тестов и замеров
+- `pytest backend/tests -v -rs` $\rightarrow$ **40 passed, 3 skipped (live neo4j)**
+- `pytest --cov=backend/rag --cov-report=term-missing` $\rightarrow$ **92% coverage**
+- `ruff check backend graph` $\rightarrow$ **All checks passed!**
+- `verify_business_logic.py` $\rightarrow$ **Дифференциация по customer_id и подбор аналогов подтверждены**

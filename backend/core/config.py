@@ -65,7 +65,7 @@ class Settings(BaseSettings):
 
     # --- Graph API Limits ---
     graph_max_depth: int = Field(default=3)
-    graph_max_nodes: int = Field(default=500)
+    graph_max_nodes: int = Field(default=1000)
     graph_default_depth: int = Field(default=2)
     graph_default_limit: int = Field(default=100)
 

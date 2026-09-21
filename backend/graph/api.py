@@ -80,7 +80,7 @@ async def get_subgraph_endpoint(
     depth: int = Query(default=2, ge=1, le=3, description="Traversal depth (1-3)"),
     types: str | None = Query(default=None, description="Comma-separated node type filter"),
     rel_types: str | None = Query(default=None, description="Comma-separated relationship type filter"),
-    limit: int = Query(default=100, ge=1, le=500, description="Max nodes to return"),
+    limit: int = Query(default=100, ge=1, le=1000, description="Max nodes to return"),
     settings: Settings = Depends(get_settings),
 ) -> SubgraphResponse:
     """Return subgraph data for graph visualization."""
