@@ -11,12 +11,9 @@ prevent injection attacks.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
-from typing import Any
+from dataclasses import dataclass
 
 from neo4j import AsyncSession
-
-from rag.providers.base import EmbeddingProvider
 
 log = logging.getLogger(__name__)
 

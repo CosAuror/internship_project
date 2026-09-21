@@ -22,7 +22,6 @@ import random
 import sys
 import time
 import uuid
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -30,7 +29,7 @@ from typing import Any
 # Add project root to path so we can import neo4j
 sys.path.insert(0, str(Path(__file__).parent.parent.parent / "backend"))
 
-from neo4j import GraphDatabase  # noqa: E402
+from neo4j import GraphDatabase
 
 try:
     from faker import Faker
@@ -428,7 +427,6 @@ def seed_supplier_relations(session: object, products: list[dict]) -> None:
 def seed_related_products(session: object, products: list[dict], category_map: dict) -> None:
     """Create reified RelatedProduct nodes and relationships."""
     log.info("Seeding related product relationships...")
-    relation_types = ["accessory", "consumable", "bundle", "upsell"]
     sources = ["manual", "co_purchase", "llm"]
 
     # Group products by category for more realistic relations
@@ -490,7 +488,7 @@ def seed_related_products(session: object, products: list[dict], category_map: d
                 })
 
     # Same-category upsells and bundles
-    for cat_id, skus in by_category.items():
+    for skus in by_category.values():
         if len(skus) < 2:
             continue
         for sku in skus:

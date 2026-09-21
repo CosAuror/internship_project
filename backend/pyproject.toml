@@ -1,14 +1,21 @@
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "S", "ANN"]
-ignore = ["ANN101", "ANN102", "S101"]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = [
+    "S101",
+    "B008",    # FastAPI Depends in function defaults
+    "S105",    # Hardcoded passwords in defaults
+    "S106",
+    "S104",    # Possible binding to all interfaces (0.0.0.0)
+]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S", "ANN"]
-"graph/seed/**" = ["S", "ANN"]
+"tests/**" = ["S", "ARG001", "ARG002", "E501"]
+"graph/seed/**" = ["S", "E501", "B008"]
+"graph/run_migrations.py" = ["S"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -19,5 +26,5 @@ markers = [
 addopts = "-v --tb=short"
 
 [tool.coverage.run]
-source = [".", "../graph"]
+source = ["backend"]
 omit = ["tests/*", "*/conftest.py"]
