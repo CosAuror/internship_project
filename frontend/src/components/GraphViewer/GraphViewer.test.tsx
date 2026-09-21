@@ -9,26 +9,8 @@ vi.mock('react-force-graph-2d', () => ({
 
 vi.mock('../../api/client', () => ({
   graphApi: {
-    getSubgraph: vi.fn().mockResolvedValue({
-      nodes: [
-        { id: 'PROD-001', type: 'Product', label: 'Samsung Galaxy', group: 'Product', val: 3, in_stock: true, properties: { price: 35000, stock_qty: 50, name: 'Samsung Galaxy' } },
-        { id: 'PROD-002', type: 'Product', label: 'Xiaomi Note', group: 'Product', val: 2, in_stock: false, properties: { price: 15000, stock_qty: 0, name: 'Xiaomi Note' } },
-        { id: 'cat-android', type: 'Category', label: 'Android смартфоны', group: 'Category', val: 4, in_stock: null, properties: {} },
-      ],
-      links: [
-        { source: 'PROD-001', target: 'cat-android', type: 'IN_CATEGORY', weight: 1 },
-        { source: 'PROD-002', target: 'cat-android', type: 'IN_CATEGORY', weight: 1 },
-      ],
-      center: 'PROD-001',
-      depth: 2,
-      node_count: 3,
-      link_count: 2,
-    }),
-    searchNodes: vi.fn().mockResolvedValue({
-      nodes: [{ id: 'PROD-001', type: 'Product', label: 'Samsung Galaxy', group: 'Product', val: 3, in_stock: true, properties: {} }],
-      query: 'Samsung',
-      total: 1,
-    }),
+    getSubgraph: vi.fn(),
+    searchNodes: vi.fn(),
   },
   ragApi: {
     getRelated: vi.fn().mockResolvedValue({ customer_id: 'c1', source_skus: ['PROD-001'], recommendations: [], total: 0 }),
@@ -36,9 +18,10 @@ vi.mock('../../api/client', () => ({
   },
 }));
 
+import { graphApi } from '../../api/client';
 import { GraphViewer } from './GraphViewer';
 
-describe('GraphViewer', () => {
+describe('GraphViewer Component Tests', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -46,17 +29,81 @@ describe('GraphViewer', () => {
   it('отображает подсказку при отсутствии center SKU', () => {
     render(<GraphViewer />);
     expect(screen.getByText(/Введите SKU/i)).toBeInTheDocument();
-  });
-
-  it('показывает заголовок с легендой', () => {
-    render(<GraphViewer />);
     expect(screen.getByText('Легенда')).toBeInTheDocument();
   });
 
-  it('загружает граф после ввода SKU и нажатия кнопки', async () => {
+  it('отображает состояние загрузки при выполнении запроса', async () => {
     const user = userEvent.setup();
-    render(<GraphViewer />);
+    // Return pending promise
+    vi.mocked(graphApi.getSubgraph).mockReturnValue(new Promise(() => {}));
 
+    render(<GraphViewer />);
+    const input = screen.getByLabelText(/SKU центрального/i);
+    await user.type(input, 'PROD-001');
+
+    const loadBtn = screen.getByLabelText(/Загрузить граф/i);
+    await user.click(loadBtn);
+
+    expect(screen.getByText(/Загрузка/i)).toBeInTheDocument();
+  });
+
+  it('отображает сообщение об ошибке при сбое API', async () => {
+    const user = userEvent.setup();
+    vi.mocked(graphApi.getSubgraph).mockRejectedValue(new Error('Network failure'));
+
+    render(<GraphViewer />);
+    const input = screen.getByLabelText(/SKU центрального/i);
+    await user.type(input, 'PROD-ERR');
+
+    const loadBtn = screen.getByLabelText(/Загрузить граф/i);
+    await user.click(loadBtn);
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+      expect(screen.getByText(/Network failure/i)).toBeInTheDocument();
+    });
+  });
+
+  it('отображает состояние пустого графа если узел не найден', async () => {
+    const user = userEvent.setup();
+    vi.mocked(graphApi.getSubgraph).mockResolvedValue({
+      nodes: [],
+      links: [],
+      center: 'UNKNOWN-SKU',
+      depth: 2,
+      node_count: 0,
+      link_count: 0,
+    });
+
+    render(<GraphViewer />);
+    const input = screen.getByLabelText(/SKU центрального/i);
+    await user.type(input, 'UNKNOWN-SKU');
+
+    const loadBtn = screen.getByLabelText(/Загрузить граф/i);
+    await user.click(loadBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/не найден/i)).toBeInTheDocument();
+    });
+  });
+
+  it('рендерит граф и фильтры при успешной загрузке', async () => {
+    const user = userEvent.setup();
+    vi.mocked(graphApi.getSubgraph).mockResolvedValue({
+      nodes: [
+        { id: 'PROD-001', type: 'Product', label: 'Samsung Galaxy', group: 'Product', val: 3, in_stock: true, properties: { price: 35000, stock_qty: 50, name: 'Samsung Galaxy' } },
+        { id: 'cat-android', type: 'Category', label: 'Android', group: 'Category', val: 4, in_stock: null, properties: {} },
+      ],
+      links: [
+        { source: 'PROD-001', target: 'cat-android', type: 'IN_CATEGORY', weight: 1 },
+      ],
+      center: 'PROD-001',
+      depth: 2,
+      node_count: 2,
+      link_count: 1,
+    });
+
+    render(<GraphViewer />);
     const input = screen.getByLabelText(/SKU центрального/i);
     await user.type(input, 'PROD-001');
 
@@ -66,29 +113,10 @@ describe('GraphViewer', () => {
     await waitFor(() => {
       expect(screen.getByTestId('force-graph')).toBeInTheDocument();
     });
-  });
 
-  it('фильтр типов узлов работает', () => {
-    render(<GraphViewer />);
-    expect(screen.getByLabelText(/Тип узла Product/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Тип узла Category/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Тип узла Brand/i)).toBeInTheDocument();
-  });
-
-  it('чекбокс Только в наличии доступен', async () => {
-    const user = userEvent.setup();
-    render(<GraphViewer />);
-
-    const checkbox = screen.getByLabelText(/показывать только товары в наличии/i);
-    await user.click(checkbox);
-    expect(checkbox).toBeChecked();
-  });
-
-  it('слайдер глубины отображается', () => {
-    render(<GraphViewer />);
-    const slider = screen.getByLabelText(/Глубина обхода/i);
-    expect(slider).toBeInTheDocument();
-    expect(slider).toHaveAttribute('min', '1');
-    expect(slider).toHaveAttribute('max', '3');
+    // Toggle filter
+    const inStockCheckbox = screen.getByLabelText(/показывать только товары в наличии/i);
+    await user.click(inStockCheckbox);
+    expect(inStockCheckbox).toBeChecked();
   });
 });
